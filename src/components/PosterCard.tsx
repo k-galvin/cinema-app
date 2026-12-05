@@ -86,7 +86,9 @@ export const PosterCard: React.FC<PosterCardProps> = ({
           {entry.title}
         </h3>
         <div className="cin-card__sub">
-          <span className="cin-card__creator">{entry.creator || 'Unknown'}</span>
+          {entry.creator && (
+            <span className="cin-card__creator">{entry.creator}</span>
+          )}
           {entry.releaseYear && (
             <span className="cin-card__year">{entry.releaseYear}</span>
           )}
