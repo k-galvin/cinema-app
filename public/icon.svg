@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" fill="#ffffff" />
+  <rect x="28" y="28" width="456" height="456" stroke="#e8e8e8" stroke-width="6" />
+  <!-- Cobalt dot -->
+  <circle cx="424" cy="88" r="18" fill="#0047ab" />
+  <!-- Minimalist geometric film-frame / clapperboard mark -->
+  <rect x="116" y="136" width="280" height="240" stroke="#1a1a1a" stroke-width="18" />
+  <!-- Clapper top bar -->
+  <line x1="116" y1="196" x2="396" y2="196" stroke="#1a1a1a" stroke-width="16" />
+  <!-- Diagonal clapper ticks -->
+  <line x1="168" y1="136" x2="144" y2="196" stroke="#1a1a1a" stroke-width="14" />
+  <line x1="232" y1="136" x2="208" y2="196" stroke="#1a1a1a" stroke-width="14" />
+  <line x1="296" y1="136" x2="272" y2="196" stroke="#1a1a1a" stroke-width="14" />
+  <line x1="360" y1="136" x2="336" y2="196" stroke="#1a1a1a" stroke-width="14" />
+  <!-- Film frame inner aspect ratio crop marks -->
+  <rect x="164" y="238" width="184" height="96" stroke="#1a1a1a" stroke-width="10" />
+  <circle cx="256" cy="286" r="14" fill="#1a1a1a" />
+</svg>
