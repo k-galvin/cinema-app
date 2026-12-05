@@ -79,33 +79,40 @@
   .cin-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 0.5rem;
   }
 
   .cin-brand__dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
     background: var(--cin-cobalt);
     display: inline-block;
     flex-shrink: 0;
   }
 
-  .cin-brand__title {
-    margin: 0;
-    font-family: var(--cin-font-mono);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    color: var(--cin-ink);
+  .cin-brand__name {
+    font-family: var(--cin-font-sans);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--cin-cobalt);
+    text-transform: uppercase;
+    line-height: 1;
   }
 
-  .cin-brand__count {
+  .cin-brand__sep {
     font-family: var(--cin-font-mono);
-    font-size: 11px;
+    font-size: 10px;
+    color: rgba(0, 0, 0, 0.22);
+  }
+
+  .cin-brand__sub {
+    font-family: var(--cin-font-mono);
+    font-size: 9px;
+    letter-spacing: 0.25em;
     color: var(--cin-subtle);
-    padding: 2px 6px;
-    border: 1px solid var(--cin-border);
-    background: var(--cin-surface);
+    text-transform: uppercase;
   }
 
   .cin-topbar__actions {

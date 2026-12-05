@@ -236,8 +236,9 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
           <div className="cin-topbar__row cin-topbar__row--primary">
             <div className="cin-brand">
               <span className="cin-brand__dot" aria-hidden="true" />
-              <h1 className="cin-brand__title">ARCHIVAL // CINEMA</h1>
-              <span className="cin-brand__count">{entries.length}</span>
+              <span className="cin-brand__name">ARCHIVAL</span>
+              <span className="cin-brand__sep" aria-hidden="true">//</span>
+              <span className="cin-brand__sub">CINEMA</span>
             </div>
 
             <div className="cin-topbar__actions">
