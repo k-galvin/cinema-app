@@ -196,25 +196,38 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return entries.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
-      if (favoritesOnly && !item.favorite) return false;
-      if (q) {
-        const haystack = [
-          item.title,
-          item.creator,
-          item.releaseYear ? String(item.releaseYear) : '',
-          item.genres.join(' '),
-          item.recommendedBy,
-          item.notes,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
+    return entries
+      .filter((item) => {
+        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+        if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
+        if (favoritesOnly && !item.favorite) return false;
+        if (q) {
+          const haystack = [
+            item.title,
+            item.creator,
+            item.releaseYear ? String(item.releaseYear) : '',
+            item.genres.join(' '),
+            item.recommendedBy,
+            item.notes,
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        // Currently watching first, then all others chronologically by release year (newest first)
+        if (statusFilter === 'all') {
+          const rankA = a.status === 'watching' ? 0 : 1;
+          const rankB = b.status === 'watching' ? 0 : 1;
+          if (rankA !== rankB) return rankA - rankB;
+        }
+        const yearA = a.releaseYear ?? -Infinity;
+        const yearB = b.releaseYear ?? -Infinity;
+        if (yearA !== yearB) return yearB - yearA;
+        return a.title.localeCompare(b.title);
+      });
   }, [entries, statusFilter, typeFilter, favoritesOnly, searchQuery]);
 
   function openAddModal() {
