@@ -434,7 +434,7 @@
 
   .cin-card__frame {
     position: relative;
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 4 / 5;
     width: 100%;
     background: var(--cin-surface);
     border: 1px solid var(--cin-border);
@@ -445,7 +445,7 @@
   .cin-card__img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
     transition: transform 0.35s ease;
   }
@@ -1175,9 +1175,9 @@
   }
 
   .cin-detail__poster {
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 4 / 5;
     width: 100%;
-    max-width: 210px;
+    max-width: 224px;
     border: 1px solid var(--cin-border);
     background: var(--cin-surface);
     overflow: hidden;
@@ -1185,7 +1185,7 @@
     img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
     }
   }
@@ -1536,8 +1536,8 @@
   }
 
   .cin-poster-input__preview {
-    width: 68px;
-    aspect-ratio: 2 / 3;
+    width: 72px;
+    aspect-ratio: 4 / 5;
     border: 1px solid var(--cin-border);
     background: var(--cin-surface);
     flex-shrink: 0;
@@ -1546,7 +1546,7 @@
     img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
     }
   }
