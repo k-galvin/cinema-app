@@ -3,7 +3,6 @@ import type { MediaEntry, MediaType, WatchStatus } from '../types/media';
 
 const DEFAULT_SUPABASE_URL = 'https://oaqzbymmhusbhvscfcrp.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Y8hY9if-e5PdwcmCKALzsQ_bzUpYVHp';
-export const OWNER_UUID = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6';
 
 function getEnvValue(key: string): string | undefined {
   if (typeof import.meta !== 'undefined' && import.meta.env) {
@@ -183,7 +182,7 @@ export async function upsertCloudMediaEntry(entry: MediaEntry): Promise<boolean>
   if (!session?.user) return false;
 
   try {
-    const row = mapMediaEntryToRow(entry, session.user.id || OWNER_UUID);
+    const row = mapMediaEntryToRow(entry, session.user.id);
     const { error } = await supabase.from('media_entries').upsert(row);
     if (error) {
       console.warn('Cloud upsert failed:', error.message);

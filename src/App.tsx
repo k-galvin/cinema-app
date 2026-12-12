@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Plus,
   Search,
@@ -91,24 +91,29 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
     setInitialized(true);
   }, []);
 
+  const lastAuthUserIdRef = useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
     let active = true;
 
     async function bootstrap() {
       const session = isCloudConfigured() ? await getCloudSession() : null;
       if (!active) return;
-      const email = session?.user?.email ?? null;
-      setUserEmail(email);
-      await syncFromCloud(Boolean(session?.user));
+      const userId = session?.user?.id ?? null;
+      lastAuthUserIdRef.current = userId;
+      setUserEmail(session?.user?.email ?? null);
+      await syncFromCloud(Boolean(userId));
     }
 
     bootstrap();
 
     const unsubscribe = onCloudAuthChange((session) => {
       if (!active) return;
-      const email = session?.user?.email ?? null;
-      setUserEmail(email);
-      syncFromCloud(Boolean(session?.user));
+      const userId = session?.user?.id ?? null;
+      if (lastAuthUserIdRef.current === userId) return;
+      lastAuthUserIdRef.current = userId;
+      setUserEmail(session?.user?.email ?? null);
+      syncFromCloud(Boolean(userId));
     });
 
     return () => {
