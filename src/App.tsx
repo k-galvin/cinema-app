@@ -5,6 +5,7 @@ import {
   Star,
   LayoutGrid,
   List,
+  Layers,
   Cloud,
   CloudOff,
   Film,
@@ -24,10 +25,13 @@ import {
   onCloudAuthChange,
   fetchCloudMediaEntries,
   upsertCloudMediaEntry,
+  upsertCloudMediaEntries,
   deleteCloudMediaEntry,
 } from './lib/supabase';
 import { PosterCard } from './components/PosterCard';
 import { CompactIndex } from './components/CompactIndex';
+import { CinemaStackView } from './components/CinemaStackView';
+import { CinemaStatsView, parseRuntimeMinutes } from './components/CinemaStatsView';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { MediaFormModal } from './components/MediaFormModal';
 import { AccountModal } from './components/AccountModal';
@@ -37,14 +41,16 @@ export interface CinemaAppProps {
   embedded?: boolean;
 }
 
-type StatusFilter = 'all' | WatchStatus;
+type StatusFilter = 'all' | WatchStatus | 'stats';
 type TypeFilter = 'all' | MediaType;
+type SortOption = 'release_desc' | 'rating_desc' | 'runtime_asc';
 
 const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'want', label: 'Want to Watch' },
   { id: 'watching', label: 'Watching' },
   { id: 'watched', label: 'Watched' },
+  { id: 'stats', label: 'Stats' },
 ];
 
 const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
@@ -64,6 +70,7 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('release_desc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
   // Modals
@@ -192,6 +199,7 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
       want: 0,
       watching: 0,
       watched: 0,
+      stats: 0,
     };
     for (const item of entries) {
       counts[item.status] += 1;
@@ -199,11 +207,94 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
     return counts;
   }, [entries]);
 
+  const stackAllowed = statusFilter === 'want' || statusFilter === 'watching';
+  const effectiveViewMode: ViewMode =
+    viewMode === 'stack' && !stackAllowed ? 'grid' : viewMode;
+
+  function handleReorderWant(orderedIds: string[]) {
+    const rankMap = new Map<string, number>();
+    orderedIds.forEach((id, idx) => rankMap.set(id, idx));
+    const now = new Date().toISOString();
+    const changed: MediaEntry[] = [];
+
+    setEntries((prev) => {
+      const next = prev.map((item) => {
+        const nextRank = rankMap.get(item.id);
+        if (nextRank === undefined) return item;
+        if (item.wantOrder === nextRank) return item;
+        const updated: MediaEntry = { ...item, wantOrder: nextRank, updatedAt: now };
+        changed.push(updated);
+        return updated;
+      });
+      if (userEmail && changed.length > 0) {
+        void replaceCachedMediaEntries(next);
+        void upsertCloudMediaEntries(changed);
+      }
+      return next;
+    });
+  }
+
+  const stackWatchingEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return entries
+      .filter((item) => {
+        if (item.status !== 'watching') return false;
+        if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
+        if (favoritesOnly && !item.favorite) return false;
+        if (q) {
+          const haystack = [
+            item.title,
+            item.creator,
+            item.releaseYear ? String(item.releaseYear) : '',
+            item.genres.join(' '),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.releaseYear ?? -Infinity) - (a.releaseYear ?? -Infinity));
+  }, [entries, typeFilter, favoritesOnly, searchQuery]);
+
+  const stackWantEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return entries
+      .filter((item) => {
+        if (item.status !== 'want') return false;
+        if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
+        if (favoritesOnly && !item.favorite) return false;
+        if (q) {
+          const haystack = [
+            item.title,
+            item.creator,
+            item.releaseYear ? String(item.releaseYear) : '',
+            item.genres.join(' '),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const oa = a.wantOrder ?? Number.MAX_SAFE_INTEGER;
+        const ob = b.wantOrder ?? Number.MAX_SAFE_INTEGER;
+        if (oa !== ob) return oa - ob;
+        const yearA = a.releaseYear ?? -Infinity;
+        const yearB = b.releaseYear ?? -Infinity;
+        if (yearA !== yearB) return yearB - yearA;
+        return a.title.localeCompare(b.title);
+      });
+  }, [entries, typeFilter, favoritesOnly, searchQuery]);
+
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return entries
       .filter((item) => {
-        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+        if (statusFilter !== 'all' && statusFilter !== 'stats' && item.status !== statusFilter) {
+          return false;
+        }
         if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
         if (favoritesOnly && !item.favorite) return false;
         if (q) {
@@ -222,18 +313,28 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
         return true;
       })
       .sort((a, b) => {
-        // Currently watching first, then all others chronologically by release year (newest first)
-        if (statusFilter === 'all') {
+        if (statusFilter === 'all' && sortBy === 'release_desc') {
           const rankA = a.status === 'watching' ? 0 : 1;
           const rankB = b.status === 'watching' ? 0 : 1;
           if (rankA !== rankB) return rankA - rankB;
         }
+
+        if (sortBy === 'rating_desc') {
+          const rA = a.rating ?? -1;
+          const rB = b.rating ?? -1;
+          if (rA !== rB) return rB - rA;
+        } else if (sortBy === 'runtime_asc') {
+          const mA = parseRuntimeMinutes(a.runtimeOrSeasons) ?? Number.MAX_SAFE_INTEGER;
+          const mB = parseRuntimeMinutes(b.runtimeOrSeasons) ?? Number.MAX_SAFE_INTEGER;
+          if (mA !== mB) return mA - mB;
+        }
+
         const yearA = a.releaseYear ?? -Infinity;
         const yearB = b.releaseYear ?? -Infinity;
         if (yearA !== yearB) return yearB - yearA;
         return a.title.localeCompare(b.title);
       });
-  }, [entries, statusFilter, typeFilter, favoritesOnly, searchQuery]);
+  }, [entries, statusFilter, typeFilter, favoritesOnly, searchQuery, sortBy]);
 
   function openAddModal() {
     setEditingEntry(null);
@@ -295,79 +396,107 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
                   onClick={() => setStatusFilter(tab.id)}
                 >
                   <span>{tab.label}</span>
-                  <span className="cin-tab__count">{statusCounts[tab.id]}</span>
+                  {tab.id !== 'stats' && (
+                    <span className="cin-tab__count">{statusCounts[tab.id]}</span>
+                  )}
                 </button>
               ))}
             </nav>
 
             {/* Right-hand filter & view controls */}
-            <div className="cin-controls">
-              <div className="cin-type-filter" role="group" aria-label="Filter by media type">
-                {TYPE_FILTERS.map((tf) => (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    className={`cin-type-filter__btn ${typeFilter === tf.id ? 'is-active' : ''}`}
-                    onClick={() => setTypeFilter(tf.id)}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
+            {statusFilter !== 'stats' && (
+              <div className="cin-controls">
+                <div className="cin-type-filter" role="group" aria-label="Filter by media type">
+                  {TYPE_FILTERS.map((tf) => (
+                    <button
+                      key={tf.id}
+                      type="button"
+                      className={`cin-type-filter__btn ${typeFilter === tf.id ? 'is-active' : ''}`}
+                      onClick={() => setTypeFilter(tf.id)}
+                    >
+                      {tf.label}
+                    </button>
+                  ))}
+                </div>
 
-              <button
-                type="button"
-                className={`cin-toggle-btn ${favoritesOnly ? 'is-active' : ''}`}
-                onClick={() => setFavoritesOnly((f) => !f)}
-                aria-pressed={favoritesOnly}
-                title="Favorites only"
-              >
-                <Star size={13} fill={favoritesOnly ? 'currentColor' : 'none'} />
-              </button>
+                <button
+                  type="button"
+                  className={`cin-toggle-btn ${favoritesOnly ? 'is-active' : ''}`}
+                  onClick={() => setFavoritesOnly((f) => !f)}
+                  aria-pressed={favoritesOnly}
+                  title="Favorites only"
+                >
+                  <Star size={13} fill={favoritesOnly ? 'currentColor' : 'none'} />
+                </button>
 
-              <div className="cin-search">
-                <Search size={13} className="cin-search__icon" />
-                <input
-                  type="text"
-                  className="cin-search__input"
-                  placeholder="Filter titles, directors..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label="Filter archive"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className="cin-search__clear"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
+                {effectiveViewMode !== 'stack' && (
+                  <select
+                    className="cin-sort-select"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    aria-label="Sort titles"
                   >
-                    <X size={12} />
-                  </button>
+                    <option value="release_desc">Sort: Release Year</option>
+                    <option value="rating_desc">Sort: Rating</option>
+                    <option value="runtime_asc">Sort: Runtime (Shortest)</option>
+                  </select>
                 )}
-              </div>
 
-              <div className="cin-view-toggle" role="group" aria-label="View mode">
-                <button
-                  type="button"
-                  className={`cin-toggle-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
-                  onClick={() => setViewMode('grid')}
-                  title="Poster Grid"
-                  aria-label="Poster Grid"
-                >
-                  <LayoutGrid size={14} />
-                </button>
-                <button
-                  type="button"
-                  className={`cin-toggle-btn ${viewMode === 'index' ? 'is-active' : ''}`}
-                  onClick={() => setViewMode('index')}
-                  title="Compact Index"
-                  aria-label="Compact Index"
-                >
-                  <List size={14} />
-                </button>
+                <div className="cin-search">
+                  <Search size={13} className="cin-search__icon" />
+                  <input
+                    type="text"
+                    className="cin-search__input"
+                    placeholder="Filter titles, directors..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Filter archive"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="cin-search__clear"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="cin-view-toggle" role="group" aria-label="View mode">
+                  <button
+                    type="button"
+                    className={`cin-toggle-btn ${effectiveViewMode === 'grid' ? 'is-active' : ''}`}
+                    onClick={() => setViewMode('grid')}
+                    title="Poster Grid"
+                    aria-label="Poster Grid"
+                  >
+                    <LayoutGrid size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`cin-toggle-btn ${effectiveViewMode === 'index' ? 'is-active' : ''}`}
+                    onClick={() => setViewMode('index')}
+                    title="Compact Index"
+                    aria-label="Compact Index"
+                  >
+                    <List size={14} />
+                  </button>
+                  {stackAllowed && (
+                    <button
+                      type="button"
+                      className={`cin-toggle-btn ${effectiveViewMode === 'stack' ? 'is-active' : ''}`}
+                      onClick={() => setViewMode('stack')}
+                      title="Watch Stack"
+                      aria-label="Watch Stack"
+                    >
+                      <Layers size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </header>
@@ -393,6 +522,25 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
           <div className="cin-empty">
             <span className="cin-overline">LOADING ARCHIVE...</span>
           </div>
+        ) : statusFilter === 'stats' ? (
+          <CinemaStatsView entries={entries} onSelect={setViewingEntry} />
+        ) : effectiveViewMode === 'stack' ? (
+          stackWatchingEntries.length === 0 && stackWantEntries.length === 0 ? (
+            <div className="cin-empty">
+              <Film size={24} className="cin-empty__icon" />
+              <p className="cin-empty__title">No titles in your watch stack</p>
+              <p className="cin-empty__sub">
+                Try clearing your search or switching media type filters.
+              </p>
+            </div>
+          ) : (
+            <CinemaStackView
+              watchingEntries={stackWatchingEntries}
+              entries={stackWantEntries}
+              onReorder={handleReorderWant}
+              onSelect={setViewingEntry}
+            />
+          )
         ) : filteredEntries.length === 0 ? (
           <div className="cin-empty">
             <Film size={24} className="cin-empty__icon" />
@@ -429,7 +577,7 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
               </button>
             )}
           </div>
-        ) : viewMode === 'grid' ? (
+        ) : effectiveViewMode === 'grid' ? (
           <section className="cin-grid" aria-label="Poster grid">
             {filteredEntries.map((entry) => (
               <PosterCard

@@ -1,6 +1,14 @@
 export type MediaType = 'movie' | 'tv';
 export type WatchStatus = 'want' | 'watching' | 'watched';
-export type ViewMode = 'grid' | 'index';
+export type ViewMode = 'grid' | 'index' | 'stack';
+
+export interface MediaSpineStyle {
+  bg: string;
+  text: string;
+  accent?: string;
+  criterion?: boolean;
+  image_url?: string;
+}
 
 export interface MediaEntry {
   id: string;
@@ -20,6 +28,8 @@ export interface MediaEntry {
   recommendedBy: string;
   favorite: boolean;
   notes: string;
+  wantOrder?: number | null;
+  spineStyle?: MediaSpineStyle | null;
   createdAt: string;
   updatedAt: string;
 }

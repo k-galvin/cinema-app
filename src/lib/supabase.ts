@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import type { MediaEntry, MediaType, WatchStatus } from '../types/media';
+import type { MediaEntry, MediaSpineStyle, MediaType, WatchStatus } from '../types/media';
 
 const DEFAULT_SUPABASE_URL = 'https://oaqzbymmhusbhvscfcrp.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Y8hY9if-e5PdwcmCKALzsQ_bzUpYVHp';
@@ -87,6 +87,23 @@ function normalizeStatus(value: unknown): WatchStatus {
   return 'want';
 }
 
+function normalizeSpineStyle(value: unknown): MediaSpineStyle | null {
+  if (!value || typeof value !== 'object') return null;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.bg !== 'string' || typeof obj.text !== 'string') return null;
+  const img =
+    typeof obj.image_url === 'string' && !obj.image_url.trim().startsWith('data:')
+      ? obj.image_url.trim()
+      : undefined;
+  return {
+    bg: obj.bg,
+    text: obj.text,
+    accent: typeof obj.accent === 'string' ? obj.accent : undefined,
+    criterion: typeof obj.criterion === 'boolean' ? obj.criterion : undefined,
+    image_url: img,
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapRowToMediaEntry(row: Record<string, any>): MediaEntry {
   const numericRating =
@@ -120,6 +137,11 @@ function mapRowToMediaEntry(row: Record<string, any>): MediaEntry {
     recommendedBy: row.recommended_by ? String(row.recommended_by) : '',
     favorite: !!row.favorite,
     notes: row.notes ? String(row.notes) : '',
+    wantOrder:
+      row.want_order !== null && row.want_order !== undefined && !Number.isNaN(Number(row.want_order))
+        ? Number(row.want_order)
+        : null,
+    spineStyle: normalizeSpineStyle(row.spine_style),
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
   };
@@ -149,6 +171,8 @@ function mapMediaEntryToRow(entry: MediaEntry, userId: string) {
     recommended_by: entry.recommendedBy.trim() || null,
     favorite: !!entry.favorite,
     notes: entry.notes.trim() || null,
+    want_order: entry.wantOrder ?? null,
+    spine_style: entry.spineStyle ?? null,
     created_at: entry.createdAt,
     updated_at: entry.updatedAt || new Date().toISOString(),
   };
@@ -191,6 +215,25 @@ export async function upsertCloudMediaEntry(entry: MediaEntry): Promise<boolean>
     return true;
   } catch (err) {
     console.warn('Error upserting media entry:', err);
+    return false;
+  }
+}
+
+export async function upsertCloudMediaEntries(entries: MediaEntry[]): Promise<boolean> {
+  if (!supabase || entries.length === 0) return true;
+  const session = await getCloudSession();
+  if (!session?.user) return false;
+
+  try {
+    const rows = entries.map((e) => mapMediaEntryToRow(e, session.user.id));
+    const { error } = await supabase.from('media_entries').upsert(rows, { onConflict: 'id' });
+    if (error) {
+      console.warn('Cloud batch upsert failed:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Error batch upserting media entries:', err);
     return false;
   }
 }
