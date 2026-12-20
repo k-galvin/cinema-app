@@ -393,7 +393,14 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
                   key={tab.id}
                   type="button"
                   className={`cin-tab ${statusFilter === tab.id ? 'is-active' : ''}`}
-                  onClick={() => setStatusFilter(tab.id)}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    if (tab.id === 'want') {
+                      setViewMode('stack');
+                    } else if (tab.id !== 'watching' && viewMode === 'stack') {
+                      setViewMode('grid');
+                    }
+                  }}
                 >
                   <span>{tab.label}</span>
                   {tab.id !== 'stats' && (
