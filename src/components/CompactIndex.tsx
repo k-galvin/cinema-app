@@ -1,6 +1,6 @@
 import React from 'react';
 import { Star } from 'lucide-react';
-import { STATUS_SHORT, type MediaEntry } from '../types/media';
+import { MEDIA_TYPE_SHORT, STATUS_SHORT, type MediaEntry } from '../types/media';
 import { StarRating } from './StarRating';
 
 interface CompactIndexProps {
@@ -56,10 +56,13 @@ export const CompactIndex: React.FC<CompactIndexProps> = ({
               {entry.mediaType === 'tv' && entry.progress && (
                 <span className="cin-index__progress">{entry.progress}</span>
               )}
+              {entry.mediaType === 'stage' && entry.venue && (
+                <span className="cin-index__progress">{entry.venue}</span>
+              )}
             </div>
 
             <span className="cin-index__type">
-              {entry.mediaType === 'tv' ? 'SERIES' : 'FILM'}
+              {MEDIA_TYPE_SHORT[entry.mediaType]}
             </span>
 
             <span className="cin-index__year">{entry.releaseYear ?? '—'}</span>

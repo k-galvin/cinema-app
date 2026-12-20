@@ -50,6 +50,8 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
     initialEntry?.releaseYear ? String(initialEntry.releaseYear) : ''
   );
   const [runtimeOrSeasons, setRuntimeOrSeasons] = useState(initialEntry?.runtimeOrSeasons ?? '');
+  const [venue, setVenue] = useState(initialEntry?.venue ?? '');
+  const [castText, setCastText] = useState((initialEntry?.castMembers || []).join(', '));
   const [genresText, setGenresText] = useState((initialEntry?.genres || []).join(', '));
   const [posterUrl, setPosterUrl] = useState(initialEntry?.posterUrl ?? '');
   const [status, setStatus] = useState<WatchStatus>(initialEntry?.status ?? 'want');
@@ -182,6 +184,11 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
       .map((g) => g.trim())
       .filter(Boolean);
 
+    const castMembers = castText
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
     const now = new Date().toISOString();
     const saved: MediaEntry = {
       id: entryId,
@@ -194,6 +201,8 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
       posterUrl: trimmedPoster || null,
       genres,
       runtimeOrSeasons: runtimeOrSeasons.trim(),
+      venue: venue.trim(),
+      castMembers,
       status,
       rating,
       dateWatched: dateWatched.trim() || null,
@@ -201,6 +210,8 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
       recommendedBy: recommendedBy.trim(),
       favorite,
       notes: notes.trim(),
+      wantOrder: initialEntry?.wantOrder ?? null,
+      spineStyle: initialEntry?.spineStyle ?? null,
       createdAt: initialEntry?.createdAt || now,
       updatedAt: now,
     };
@@ -344,6 +355,13 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
                 >
                   TV Series
                 </button>
+                <button
+                  type="button"
+                  className={`cin-segmented__btn ${mediaType === 'stage' ? 'is-active' : ''}`}
+                  onClick={() => setMediaType('stage')}
+                >
+                  Stage
+                </button>
               </div>
             </div>
 
@@ -382,13 +400,23 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
           <div className="cin-form__row cin-form__row--three">
             <div className="cin-field">
               <label className="cin-field-label" htmlFor="cin-creator">
-                {mediaType === 'tv' ? 'CREATOR / NETWORK' : 'DIRECTOR'}
+                {mediaType === 'tv'
+                  ? 'CREATOR / NETWORK'
+                  : mediaType === 'stage'
+                    ? 'PLAYWRIGHT / CREATIVE'
+                    : 'DIRECTOR'}
               </label>
               <input
                 id="cin-creator"
                 type="text"
                 className="cin-input"
-                placeholder={mediaType === 'tv' ? 'e.g. Dan Erickson' : 'e.g. Wong Kar-wai'}
+                placeholder={
+                  mediaType === 'tv'
+                    ? 'e.g. Dan Erickson'
+                    : mediaType === 'stage'
+                      ? 'e.g. Oscar Wilde'
+                      : 'e.g. Wong Kar-wai'
+                }
                 value={creator}
                 onChange={(e) => setCreator(e.target.value)}
               />
@@ -424,6 +452,38 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
               />
             </div>
           </div>
+
+          {(mediaType === 'stage' || venue || castText) && (
+            <div className="cin-form__row cin-form__row--two">
+              <div className="cin-field">
+                <label className="cin-field-label" htmlFor="cin-venue">
+                  THEATER &amp; CITY
+                </label>
+                <input
+                  id="cin-venue"
+                  type="text"
+                  className="cin-input"
+                  placeholder="e.g. National Theatre, London"
+                  value={venue}
+                  onChange={(e) => setVenue(e.target.value)}
+                />
+              </div>
+
+              <div className="cin-field">
+                <label className="cin-field-label" htmlFor="cin-cast">
+                  TOP CAST (COMMA SEPARATED)
+                </label>
+                <input
+                  id="cin-cast"
+                  type="text"
+                  className="cin-input"
+                  placeholder="e.g. Ncuti Gatwa, Hugh Skinner, Sharon D. Clarke"
+                  value={castText}
+                  onChange={(e) => setCastText(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="cin-form__row cin-form__row--two">
             <div className="cin-field">
@@ -463,7 +523,7 @@ export const MediaFormModal: React.FC<MediaFormModalProps> = ({
 
             <div className="cin-field">
               <label className="cin-field-label" htmlFor="cin-date">
-                DATE WATCHED
+                {mediaType === 'stage' ? 'DATE SEEN' : 'DATE WATCHED'}
               </label>
               <input
                 id="cin-date"

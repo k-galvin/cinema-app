@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Star, Pencil, Trash2, Calendar, Tv, Compass } from 'lucide-react';
-import { STATUS_LABELS, type MediaEntry, type WatchStatus } from '../types/media';
+import { X, Star, Pencil, Trash2, Calendar, Tv, Compass, MapPin, Users } from 'lucide-react';
+import { MEDIA_TYPE_SHORT, STATUS_LABELS, type MediaEntry, type WatchStatus } from '../types/media';
 import { StarRating } from './StarRating';
 
 interface MediaDetailModalProps {
@@ -77,7 +77,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
         <div className="cin-modal__header">
           <div className="cin-modal__header-left">
             <span className="cin-overline">
-              {entry.mediaType === 'tv' ? 'SERIES' : 'FILM'}
+              {MEDIA_TYPE_SHORT[entry.mediaType]}
               {entry.releaseYear ? ` // ${entry.releaseYear}` : ''}
             </span>
           </div>
@@ -135,7 +135,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
               <h2 className="cin-detail__title">{entry.title}</h2>
               {entry.creator && (
                 <p className="cin-detail__creator">
-                  {entry.mediaType === 'tv' ? 'Created by ' : 'Directed by '}
+                  {entry.mediaType === 'tv'
+                    ? 'Created by '
+                    : entry.mediaType === 'stage'
+                      ? 'By '
+                      : 'Directed by '}
                   <span>{entry.creator}</span>
                 </p>
               )}
@@ -183,9 +187,27 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
           </div>
 
           <div className="cin-detail__grid">
+            {entry.venue && (
+              <div className="cin-detail__cell">
+                <span className="cin-field-label">
+                  <MapPin size={12} /> THEATER &amp; CITY
+                </span>
+                <p className="cin-detail__value">{entry.venue}</p>
+              </div>
+            )}
+
+            {entry.castMembers && entry.castMembers.length > 0 && (
+              <div className="cin-detail__cell">
+                <span className="cin-field-label">
+                  <Users size={12} /> FEATURING
+                </span>
+                <p className="cin-detail__value">{entry.castMembers.join(' · ')}</p>
+              </div>
+            )}
+
             <div className="cin-detail__cell">
               <label className="cin-field-label" htmlFor="cin-detail-date">
-                <Calendar size={12} /> DATE WATCHED
+                <Calendar size={12} /> {entry.mediaType === 'stage' ? 'DATE SEEN' : 'DATE WATCHED'}
               </label>
               <input
                 id="cin-detail-date"

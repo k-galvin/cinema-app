@@ -57,6 +57,7 @@ const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'movie', label: 'Movies' },
   { id: 'tv', label: 'TV' },
+  { id: 'stage', label: 'Stage' },
 ];
 
 export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
@@ -245,6 +246,8 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
           const haystack = [
             item.title,
             item.creator,
+            item.venue || '',
+            (item.castMembers || []).join(' '),
             item.releaseYear ? String(item.releaseYear) : '',
             item.genres.join(' '),
           ]
@@ -268,6 +271,8 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
           const haystack = [
             item.title,
             item.creator,
+            item.venue || '',
+            (item.castMembers || []).join(' '),
             item.releaseYear ? String(item.releaseYear) : '',
             item.genres.join(' '),
           ]
@@ -301,6 +306,8 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
           const haystack = [
             item.title,
             item.creator,
+            item.venue || '',
+            (item.castMembers || []).join(' '),
             item.releaseYear ? String(item.releaseYear) : '',
             item.genres.join(' '),
             item.recommendedBy,
@@ -454,7 +461,7 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
                   <input
                     type="text"
                     className="cin-search__input"
-                    placeholder="Filter titles, directors..."
+                    placeholder="Filter titles, cast, venues..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     aria-label="Filter archive"

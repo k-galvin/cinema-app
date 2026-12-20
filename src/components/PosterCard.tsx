@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Star } from 'lucide-react';
-import { STATUS_SHORT, type MediaEntry } from '../types/media';
+import { MEDIA_TYPE_SHORT, STATUS_SHORT, type MediaEntry } from '../types/media';
 import { StarRating } from './StarRating';
 
 interface PosterCardProps {
@@ -58,7 +58,7 @@ export const PosterCard: React.FC<PosterCardProps> = ({
 
         <div className="cin-card__top-bar">
           <span className="cin-tag cin-tag--type">
-            {entry.mediaType === 'tv' ? 'SERIES' : 'FILM'}
+            {MEDIA_TYPE_SHORT[entry.mediaType]}
           </span>
           <button
             type="button"
@@ -86,8 +86,10 @@ export const PosterCard: React.FC<PosterCardProps> = ({
           {entry.title}
         </h3>
         <div className="cin-card__sub">
-          {entry.creator && (
-            <span className="cin-card__creator">{entry.creator}</span>
+          {(entry.mediaType === 'stage' ? entry.venue || entry.creator : entry.creator) && (
+            <span className="cin-card__creator">
+              {entry.mediaType === 'stage' ? entry.venue || entry.creator : entry.creator}
+            </span>
           )}
           {entry.releaseYear && (
             <span className="cin-card__year">{entry.releaseYear}</span>

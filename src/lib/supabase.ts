@@ -79,7 +79,8 @@ export function onCloudAuthChange(
 }
 
 function normalizeMediaType(value: unknown): MediaType {
-  return value === 'tv' ? 'tv' : 'movie';
+  if (value === 'tv' || value === 'stage') return value;
+  return 'movie';
 }
 
 function normalizeStatus(value: unknown): WatchStatus {
@@ -131,6 +132,10 @@ function mapRowToMediaEntry(row: Record<string, any>): MediaEntry {
       ? row.genres.filter((g: unknown): g is string => typeof g === 'string')
       : [],
     runtimeOrSeasons: row.runtime_or_seasons ? String(row.runtime_or_seasons) : '',
+    venue: row.venue ? String(row.venue) : '',
+    castMembers: Array.isArray(row.cast_members)
+      ? row.cast_members.filter((c: unknown): c is string => typeof c === 'string')
+      : [],
     status: normalizeStatus(row.status),
     rating: numericRating,
     dateWatched: row.date_watched ? String(row.date_watched).slice(0, 10) : null,
@@ -165,6 +170,8 @@ function mapMediaEntryToRow(entry: MediaEntry, userId: string) {
     poster_url: safePosterUrl,
     genres: entry.genres || [],
     runtime_or_seasons: entry.runtimeOrSeasons.trim() || null,
+    venue: entry.venue?.trim() || '',
+    cast_members: entry.castMembers || [],
     status: entry.status,
     rating: entry.rating ?? null,
     date_watched: entry.dateWatched || null,

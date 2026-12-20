@@ -1,6 +1,12 @@
-export type MediaType = 'movie' | 'tv';
+export type MediaType = 'movie' | 'tv' | 'stage';
 export type WatchStatus = 'want' | 'watching' | 'watched';
 export type ViewMode = 'grid' | 'index' | 'stack';
+
+export const MEDIA_TYPE_SHORT: Record<MediaType, string> = {
+  movie: 'FILM',
+  tv: 'SERIES',
+  stage: 'STAGE',
+};
 
 export interface MediaSpineStyle {
   bg: string;
@@ -21,6 +27,8 @@ export interface MediaEntry {
   posterUrl: string | null;
   genres: string[];
   runtimeOrSeasons: string;
+  venue?: string;
+  castMembers?: string[];
   status: WatchStatus;
   rating: number | null;
   dateWatched: string | null;
