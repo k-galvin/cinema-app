@@ -90,14 +90,15 @@ function normalizeStatus(value: unknown): WatchStatus {
 function normalizeSpineStyle(value: unknown): MediaSpineStyle | null {
   if (!value || typeof value !== 'object') return null;
   const obj = value as Record<string, unknown>;
-  if (typeof obj.bg !== 'string' || typeof obj.text !== 'string') return null;
   const img =
     typeof obj.image_url === 'string' && !obj.image_url.trim().startsWith('data:')
       ? obj.image_url.trim()
       : undefined;
+  const hasColors = typeof obj.bg === 'string' && typeof obj.text === 'string';
+  if (!img && !hasColors) return null;
   return {
-    bg: obj.bg,
-    text: obj.text,
+    bg: typeof obj.bg === 'string' ? obj.bg : '#1b1f26',
+    text: typeof obj.text === 'string' ? obj.text : '#f4f0e8',
     accent: typeof obj.accent === 'string' ? obj.accent : undefined,
     criterion: typeof obj.criterion === 'boolean' ? obj.criterion : undefined,
     image_url: img,
