@@ -153,11 +153,29 @@ function mapRowToMediaEntry(row: Record<string, any>): MediaEntry {
   };
 }
 
+const CINEMA_PUB_RE = /^https:\/\/[^/]+\/storage\/v1\/object\/public\/(media-covers)\/([^?#]+)/i;
+const CINEMA_SIGN_RE = /^https:\/\/[^/]+\/storage\/v1\/object\/sign\/(media-covers)\/([^?#]+)/i;
+
+function toCanonicalMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('data:')) return null;
+  const m = trimmed.match(CINEMA_SIGN_RE);
+  if (m) {
+    const origin = new URL(trimmed).origin;
+    return `${origin}/storage/v1/object/public/${m[1]}/${m[2]}`;
+  }
+  return trimmed;
+}
+
 function mapMediaEntryToRow(entry: MediaEntry, userId: string) {
-  const safePosterUrl =
-    entry.posterUrl && !entry.posterUrl.trim().startsWith('data:')
-      ? entry.posterUrl.trim()
-      : null;
+  const safePosterUrl = toCanonicalMediaUrl(entry.posterUrl);
+  const safeSpineStyle = entry.spineStyle
+    ? {
+        ...entry.spineStyle,
+        image_url: toCanonicalMediaUrl(entry.spineStyle.image_url) ?? undefined,
+      }
+    : null;
 
   return {
     id: entry.id,
@@ -180,7 +198,7 @@ function mapMediaEntryToRow(entry: MediaEntry, userId: string) {
     favorite: !!entry.favorite,
     notes: entry.notes.trim() || null,
     want_order: entry.wantOrder ?? null,
-    spine_style: entry.spineStyle ?? null,
+    spine_style: safeSpineStyle,
     created_at: entry.createdAt,
     updated_at: entry.updatedAt || new Date().toISOString(),
   };
@@ -201,7 +219,41 @@ export async function fetchCloudMediaEntries(): Promise<MediaEntry[] | null> {
       console.warn('Cloud fetch failed:', error.message);
       return null;
     }
-    return (data || []).map(mapRowToMediaEntry);
+    const entries = (data || []).map(mapRowToMediaEntry);
+    const paths = new Set<string>();
+    for (const e of entries) {
+      const pm = e.posterUrl?.match(CINEMA_PUB_RE);
+      if (pm) paths.add(decodeURIComponent(pm[2]));
+      const sm = e.spineStyle?.image_url?.match(CINEMA_PUB_RE);
+      if (sm) paths.add(decodeURIComponent(sm[2]));
+    }
+    if (paths.size > 0) {
+      const signedByPath = new Map<string, string>();
+      const allPaths = Array.from(paths);
+      for (let i = 0; i < allPaths.length; i += 100) {
+        const { data: signed } = await supabase.storage
+          .from('media-covers')
+          .createSignedUrls(allPaths.slice(i, i + 100), 3600);
+        if (Array.isArray(signed)) {
+          signed.forEach((s) => {
+            if (s.path && s.signedUrl) signedByPath.set(s.path, s.signedUrl);
+          });
+        }
+      }
+      for (const e of entries) {
+        const pm = e.posterUrl?.match(CINEMA_PUB_RE);
+        if (pm) {
+          const s = signedByPath.get(decodeURIComponent(pm[2]));
+          if (s) e.posterUrl = s;
+        }
+        const sm = e.spineStyle?.image_url?.match(CINEMA_PUB_RE);
+        if (sm && e.spineStyle) {
+          const s = signedByPath.get(decodeURIComponent(sm[2]));
+          if (s) e.spineStyle = { ...e.spineStyle, image_url: s };
+        }
+      }
+    }
+    return entries;
   } catch (err) {
     console.warn('Error fetching media entries:', err);
     return null;
@@ -346,6 +398,12 @@ export async function uploadPosterImage(
       return { url: null, error: uploadError.message };
     }
 
+    const { data: signedData } = await supabase.storage
+      .from('media-covers')
+      .createSignedUrl(filePath, 3600);
+    if (signedData?.signedUrl) {
+      return { url: signedData.signedUrl };
+    }
     const { data } = supabase.storage.from('media-covers').getPublicUrl(filePath);
     // Append cache-busting query so re-uploads refresh immediately
     const bustedUrl = `${data.publicUrl}?v=${Date.now()}`;

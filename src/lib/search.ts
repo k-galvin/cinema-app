@@ -1,4 +1,5 @@
 import type { MediaSearchResult } from '../types/media';
+import { getCloudSession } from './supabase';
 
 function parseYear(dateStr?: string | null): number | null {
   if (!dateStr) return null;
@@ -97,9 +98,14 @@ export async function searchMediaTitles(
 
   // 1. Try Vercel serverless function first
   try {
+    const session = await getCloudSession();
+    const headers: Record<string, string> = {};
+    if (session?.access_token) {
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
     const res = await fetch(
       `/api/media-search?q=${encodeURIComponent(trimmed)}&type=${encodeURIComponent(type)}`,
-      { signal }
+      { signal, headers }
     );
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {

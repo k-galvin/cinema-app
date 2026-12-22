@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaEntry, MediaType, ViewMode, WatchStatus } from './types/media';
-import { SAMPLE_MEDIA_ENTRIES } from './data/sampleMedia';
 import {
   getCachedMediaEntries,
   replaceCachedMediaEntries,
@@ -93,8 +92,8 @@ export const App: React.FC<CinemaAppProps> = ({ embedded = false }) => {
         await replaceCachedMediaEntries(remote);
       }
     } else {
-      setEntries(SAMPLE_MEDIA_ENTRIES);
-      setIsUsingSamples(true);
+      setEntries([]);
+      setIsUsingSamples(false);
     }
     setInitialized(true);
   }, []);
